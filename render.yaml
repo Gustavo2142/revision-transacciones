@@ -1,0 +1,67 @@
+# Render Blueprint para Revisión de Transacciones
+# Preparado para revisión — NO desplegar sin autorización explícita.
+databases:
+  - name: revision-transacciones-db
+    plan: free
+    databaseName: revision_transacciones
+    user: revision_user
+
+services:
+  - type: web
+    name: revision-transacciones-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: revision-transacciones-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: revision-transacciones-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: revision-transacciones-db
+          property: database
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase:
+          name: revision-transacciones-db
+          property: user
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase:
+          name: revision-transacciones-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRATION_SECONDS
+        value: "28800"
+      - key: DEMO_USER_EMAIL
+        value: analista@revision.cl
+      - key: DEMO_USER_NAME
+        value: Camila Rojas (Analista Demo)
+      - key: DEMO_USER_PASSWORD
+        sync: false
+      - key: ALERT_HIGH_AMOUNT_THRESHOLD_CLP
+        value: "1500000"
+      - key: ALERT_DUPLICATE_WINDOW_MINUTES
+        value: "15"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
+    name: revision-transacciones-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
