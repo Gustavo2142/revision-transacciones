@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { ShieldCheck, AlertCircle, Lock, Mail } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ShieldCheck, AlertCircle, Lock, Mail, Clock } from 'lucide-react';
 import { api, ApiClientError, setStoredToken } from '../../api/client';
 import type { UserProfile } from '../../api/types';
 
@@ -7,16 +7,32 @@ interface LoginScreenProps {
   onSuccess: (user: UserProfile) => void;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
 export function LoginScreen({ onSuccess }: LoginScreenProps) {
   const [email, setEmail] = useState('analista@revision.cl');
   const [password, setPassword] = useState('Demo2026!');
   const [loading, setLoading] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Precalienta el backend en Render Free apenas se abre la pantalla de login
+    fetch(`${API_BASE_URL}/actuator/health`).catch(() => {
+      // Silencioso: solo sirve para despertar la instancia
+    });
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    setWakingServer(false);
+
+    const slowTimer = window.setTimeout(() => {
+      setWakingServer(true);
+    }, 4000);
+
     try {
       const res = await api.login(email, password);
       setStoredToken(res.accessToken);
@@ -25,9 +41,13 @@ export function LoginScreen({ onSuccess }: LoginScreenProps) {
       if (err instanceof ApiClientError) {
         setError(err.message);
       } else {
-        setError('No se pudo conectar con el servidor. Intenta nuevamente.');
+        setError(
+          'El servidor está iniciando o no respondió a tiempo. Espera unos segundos y vuelve a intentar.'
+        );
       }
     } finally {
+      window.clearTimeout(slowTimer);
+      setWakingServer(false);
       setLoading(false);
     }
   }
@@ -110,12 +130,25 @@ export function LoginScreen({ onSuccess }: LoginScreenProps) {
               </div>
             </div>
 
+            {wakingServer && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800"
+              >
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                <span>
+                  Despertando el servidor de demostración en Render (tras inactividad puede tardar
+                  entre 30 y 90 segundos)...
+                </span>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={loading}
               className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Ingresando...' : 'Ingresar a la bandeja'}
+              {loading ? (wakingServer ? 'Despertando servidor...' : 'Ingresando...') : 'Ingresar a la bandeja'}
             </button>
           </form>
         </div>

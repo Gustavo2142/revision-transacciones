@@ -17,4 +17,4 @@ RUN chown appuser:appgroup app.jar
 USER appuser
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xms128m", "-Xmx384m", "-Dspring.main.lazy-initialization=true", "-jar", "/app/app.jar"]
